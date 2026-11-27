@@ -58,7 +58,7 @@ export function isConfigured(): boolean {
     process.env.BOAT_CLIENT_ID &&
       process.env.BOAT_CLIENT_SECRET &&
       process.env.TOKEN_ENCRYPTION_KEY &&
-      (process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL),
+      (process.env.DATABASE_URL || process.env.POSTGRES_URL),
   );
 }
 

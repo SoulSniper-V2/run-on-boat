@@ -53,7 +53,7 @@ Every field is optional. `start` skips detection. `env` is for plain settings on
 
 ## Security
 
-- The authorization code is exchanged on the server. Access and rotating refresh tokens are stored only on the server, sealed with AES-256-GCM, in Redis. They never go in a URL, a log, or the browser. The browser gets only an opaque, httpOnly session cookie.
+- The authorization code is exchanged on the server. Access and rotating refresh tokens are stored only on the server, sealed with AES-256-GCM, in Postgres. They never go in a URL, a log, or the browser. The browser gets only an opaque, httpOnly session cookie.
 - Refreshes happen under a lock, so two requests never rotate the same refresh token in parallel.
 - `repo` and `ref` are checked against a strict character set before they reach the launcher.
 - State-changing requests check the `Origin`. The OAuth `state` is bound to the browser with a short-lived cookie.
@@ -73,7 +73,7 @@ You need an OAuth app (its name cannot contain "boat"; a server app needs an `ht
 boat app create "Launchpad" --redirect-uri https://YOUR-DOMAIN/auth/callback
 ```
 
-and an Upstash Redis database (`KV_REST_API_URL`, `KV_REST_API_TOKEN`).
+and a Postgres database (`DATABASE_URL`; Neon's free tier works). The one table it needs is created on first use.
 
 ```bash
 npm test         # unit tests
