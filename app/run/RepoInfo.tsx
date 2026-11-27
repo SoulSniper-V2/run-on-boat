@@ -20,7 +20,7 @@ export default function RepoInfo({ owner, name, gitRef }: { owner: string; name:
 
   return (
     <div className="repo-card">
-      <img src={`https://github.com/${owner}.png?size=96`} alt="" width={48} height={48} />
+      <img src={`https://avatars.githubusercontent.com/${owner}?s=96`} alt="" width={48} height={48} />
       <div style={{ minWidth: 0 }}>
         <h1>
           <a href={`https://github.com/${owner}/${name}`} style={{ color: "inherit" }}>
