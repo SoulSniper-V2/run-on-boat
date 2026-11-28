@@ -1,6 +1,11 @@
 "use client";
 
+import { Check, Copy, ExternalLink } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+
+import { Sail } from "@/components/logo";
+import { Wake } from "@/components/wake";
+import { cn } from "@/lib/utils";
 
 type State = {
   repo?: string;
@@ -16,32 +21,37 @@ type State = {
   log?: string;
   sandboxState?: string;
   archiveAfter?: string | null;
-  error?: string;
-  actionUrl?: string;
 };
 
-const STEPS: { key: string; label: string }[] = [
-  { key: "provisioning", label: "Start a sandbox on your boat account" },
-  { key: "cloning", label: "Clone the repo" },
-  { key: "installing", label: "Install dependencies" },
+const STEPS = [
+  { key: "provisioning", label: "Sandbox" },
+  { key: "cloning", label: "Clone" },
+  { key: "installing", label: "Install" },
   { key: "building", label: "Build" },
-  { key: "starting", label: "Start the app and find its port" },
-  { key: "ready", label: "Publish a live URL" },
-];
+  { key: "starting", label: "Start" },
+  { key: "ready", label: "Live" },
+] as const;
 const ORDER = ["provisioning", "cloning", "detecting", "installing", "building", "starting", "ready"];
+const stepIndex = (phase: string) => {
+  if (phase === "detecting") return 1;
+  const i = STEPS.findIndex((s) => s.key === phase);
+  return i;
+};
 const TERMINAL = new Set(["failed", "deleted", "stopped"]);
 
 // eslint-disable-next-line no-control-regex
 const stripAnsi = (s: string) => s.replace(/\u001b\[[0-9;?]*[ -/]*[@-~]/g, "").replace(/\r(?!\n)/g, "\n");
 
-function Copy({ text, label = "Copy" }: { text: string; label?: string }) {
+function CopyLink({ text }: { text: string }) {
   const [done, setDone] = useState(false);
   return (
     <button
-      className="btn secondary"
+      type="button"
       onClick={() => navigator.clipboard.writeText(text).then(() => { setDone(true); setTimeout(() => setDone(false), 1400); })}
+      className="inline-flex h-12 items-center gap-2 rounded-md border bg-card px-4 text-sm font-medium transition-colors hover:bg-secondary"
     >
-      {done ? "Copied" : label}
+      {done ? <Check className="size-4 text-ok" /> : <Copy className="size-4" />}
+      {done ? "Copied" : "Copy link"}
     </button>
   );
 }
@@ -53,7 +63,8 @@ export default function LaunchView({ id }: { id: string }) {
   const [httpError, setHttpError] = useState<string | null>(null);
   const logRef = useRef<HTMLPreElement>(null);
   const stick = useRef(true);
-  const failedAt = useRef<string | null>(null);
+  const boat = useRef<HTMLAnchorElement>(null);
+  const text = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     let stop = false;
@@ -62,7 +73,7 @@ export default function LaunchView({ id }: { id: string }) {
       let delay = 2500;
       try {
         const r = await fetch(`/api/launch/${id}`, { cache: "no-store" });
-        const j = (await r.json()) as State;
+        const j = (await r.json()) as State & { message?: string };
         if (r.status === 401) {
           window.location.href = `/auth/login?next=${encodeURIComponent(`/launch/${id}`)}`;
           return;
@@ -74,8 +85,7 @@ export default function LaunchView({ id }: { id: string }) {
           setHttpError(null);
           setS((prev) => ({ ...prev, ...j, log: j.log ?? prev.log }));
           const idx = ORDER.indexOf(j.phase || "");
-          if (idx >= 0) setReached((r0) => Math.max(r0, idx));
-          if (j.phase === "failed") failedAt.current = failedAt.current ?? (ORDER[reached] || "cloning");
+          if (idx >= 0) setReached((r0) => Math.max(r0, stepIndex(j.phase!)));
           if (TERMINAL.has(j.phase || "")) delay = 0;
           if (j.phase === "ready" || j.phase === "exited") delay = 8000;
         }
@@ -86,7 +96,6 @@ export default function LaunchView({ id }: { id: string }) {
     }
     tick();
     return () => { stop = true; clearTimeout(timer); };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
 
   useEffect(() => {
@@ -95,7 +104,7 @@ export default function LaunchView({ id }: { id: string }) {
   }, [s.log]);
 
   async function del() {
-    if (!confirm("Delete this sandbox and all its data? This cannot be undone.")) return;
+    if (!confirm("Delete this sandbox and everything in it? This can't be undone.")) return;
     setDeleting(true);
     const r = await fetch(`/api/launch/${id}/delete`, { method: "POST" });
     const j = await r.json().catch(() => ({}));
@@ -106,118 +115,142 @@ export default function LaunchView({ id }: { id: string }) {
 
   const phase = s.phase || "provisioning";
   const failed = phase === "failed";
-  const live = (phase === "ready" || phase === "exited") && s.url;
-  const curIdx = ORDER.indexOf(phase);
-
-  function stepClass(key: string) {
-    const k = ORDER.indexOf(key);
-    const at = curIdx >= 0 ? curIdx : reached;
-    if (live) return "done";
-    if (failed) {
-      if (k < reached) return "done";
-      if (k === reached || (key === "starting" && reached === ORDER.indexOf("detecting"))) return "failed";
-      return "";
-    }
-    if (k < at || (key === "starting" && at > ORDER.indexOf("starting"))) return "done";
-    if (k === at || (key === "cloning" && phase === "detecting")) return "active";
-    return "";
-  }
+  const live = (phase === "ready" || phase === "exited") && !!s.url;
+  const current = live ? STEPS.length - 1 : Math.max(reached, stepIndex(phase));
+  const [owner, name] = (s.repo || "/").split("/");
 
   return (
-    <div style={{ marginTop: 28 }}>
-      <section className="panel">
-        <div className="row" style={{ justifyContent: "space-between" }}>
-          <div>
-            <div className="muted small">Running</div>
-            <h1 style={{ margin: 0, fontSize: 24 }}>
-              {s.repo ? <a href={`https://github.com/${s.repo}`} style={{ color: "inherit" }}>{s.repo}</a> : "…"}
-              {s.ref && <span className="muted" style={{ fontSize: 15 }}> @ {s.ref}</span>}
+    <>
+      <section className="relative isolate overflow-hidden">
+        <Wake boat={boat} clear={text} heading={0.3} reach={0.6} edge={0.12} className="-z-10" />
+        <div className="mx-auto max-w-6xl px-6 pt-12 pb-40 md:pt-16 md:pb-48">
+          <div ref={text} className="max-w-2xl">
+            <div className="flex items-center gap-3 text-sm text-muted-foreground">
+              {owner && <img src={`https://avatars.githubusercontent.com/${owner}?s=64`} alt="" width={24} height={24} className="size-6 rounded-full border" />}
+              <span>{owner || "…"}</span>
+              {s.ref && <span className="font-mono">· {s.ref}</span>}
+            </div>
+            <h1 className="mt-3 text-[clamp(2rem,5vw,3.25rem)] leading-[1.03] font-semibold tracking-[-0.04em] break-words">
+              {s.repo ? <a className="hover:underline hover:decoration-2 hover:underline-offset-8" href={`https://github.com/${s.repo}`}>{name}</a> : "Launching"}
             </h1>
+            <p className={cn("mt-4 min-h-7 text-[17px]", failed ? "text-destructive" : "text-muted-foreground")} aria-live="polite">
+              {live
+                ? phase === "exited"
+                  ? "The app stopped. The link stays up while the sandbox runs."
+                  : "It's live, in a sandbox on your boat account."
+                : httpError || s.message || "Starting your sandbox"}
+            </p>
+
+            <ol className="mt-8 grid grid-cols-6 gap-1.5" aria-label="Progress">
+              {STEPS.map((st, i) => {
+                const done = i < current || live;
+                const here = i === current && !live && !TERMINAL.has(phase);
+                const bad = failed && i === current;
+                return (
+                  <li key={st.key} className="min-w-0">
+                    <div
+                      className={cn(
+                        "h-1.5 overflow-hidden rounded-full bg-border",
+                        done && "bg-primary",
+                        bad && "bg-destructive",
+                      )}
+                    >
+                      {here && <div className="h-full w-1/2 animate-[pulse_1.4s_ease-in-out_infinite] rounded-full bg-primary/70 motion-reduce:animate-none" />}
+                    </div>
+                    <p className={cn("mt-2 truncate text-[11px] sm:text-xs", done || here ? "text-foreground" : "text-muted-foreground", bad && "text-destructive")}>
+                      {st.label}
+                    </p>
+                  </li>
+                );
+              })}
+            </ol>
+            {live && (
+              <p className="mt-6 truncate font-mono text-sm text-muted-foreground">
+                {s.url!.replace(/\?_token=.*$/, "")}
+              </p>
+            )}
           </div>
-          {s.sandboxId && phase !== "deleted" && (
-            <button className="btn danger" onClick={del} disabled={deleting}>
-              {deleting ? "Deleting…" : "Delete sandbox"}
-            </button>
+
+          {live && (
+            <div className="mt-8 flex">
+              <div className="ml-auto flex flex-col items-end gap-3 md:flex-row md:items-center">
+                <a
+                  ref={boat}
+                  href={s.url!}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex h-12 items-center gap-2.5 rounded-md bg-primary px-5 text-[15px] font-medium text-primary-foreground shadow-[0_12px_30px_-12px_color-mix(in_oklch,var(--primary)_70%,transparent)] transition-[filter] hover:brightness-110"
+                >
+                  <Sail size={8} /> Open the app
+                </a>
+                <CopyLink text={s.url!} />
+              </div>
+            </div>
           )}
         </div>
-
-        {live && (
-          <div className="live" style={{ marginTop: 18 }}>
-            <div style={{ minWidth: 0 }}>
-              <div style={{ fontWeight: 650 }}>{phase === "exited" ? "The app stopped" : "It's live"}</div>
-              <div className="url">{s.url!.replace(/\?_token=.*$/, "")}</div>
-            </div>
-            <div className="row">
-              <Copy text={s.url!} label="Copy link" />
-              <a className="btn big" href={s.url!} target="_blank" rel="noreferrer">Open app ↗</a>
-            </div>
-          </div>
-        )}
-        {live && (
-          <p className="muted small" style={{ marginBottom: 0 }}>
-            The link holds an access token: anyone who has the full link can open the app. A dev server can take a
-            few seconds to answer the first request.
-          </p>
-        )}
-
-        {httpError && <div className="notice error" style={{ marginTop: 14 }}>{httpError}</div>}
-        {(failed || phase === "stopped" || phase === "deleted") && (
-          <div className={`notice ${failed ? "error" : ""}`} style={{ marginTop: 14 }}>{s.message}</div>
-        )}
-
-        <ul className="progress">
-          {STEPS.map((st) => {
-            const c = stepClass(st.key);
-            return (
-              <li key={st.key} className={c}>
-                <span className="dot">{c === "done" ? "✓" : c === "failed" ? "✕" : ""}</span>
-                <span>
-                  {st.label}
-                  {c === "active" && s.message && <span className="muted"> · {s.message}</span>}
-                </span>
-              </li>
-            );
-          })}
-        </ul>
       </section>
 
-      <section className="panel">
-        <div className="row" style={{ justifyContent: "space-between" }}>
-          <h2 style={{ margin: 0 }}>Log</h2>
-          {s.start && <code className="small">{s.start}</code>}
-        </div>
-        <pre
-          className="log"
-          ref={logRef}
-          onScroll={(e) => {
-            const el = e.currentTarget;
-            stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
-          }}
-        >
-          {s.log ? stripAnsi(s.log) : "Waiting for the sandbox…"}
-        </pre>
-      </section>
+      <section className="border-t">
+        <div className="mx-auto grid max-w-6xl gap-10 px-6 py-14 md:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] md:py-20">
+          <figure className="dark min-w-0 overflow-hidden rounded-lg border bg-card text-card-foreground">
+            <div className="flex items-center justify-between gap-3 border-b px-4 py-2.5">
+              <span className="font-mono text-xs text-muted-foreground">~/.run-on-boat/log.txt</span>
+              {s.start && <span className="truncate font-mono text-xs text-muted-foreground">{s.start}</span>}
+            </div>
+            <pre
+              ref={logRef}
+              onScroll={(e) => {
+                const el = e.currentTarget;
+                stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
+              }}
+              className="h-[360px] overflow-auto px-4 py-4 font-mono text-[12.5px] leading-[1.7] break-words whitespace-pre-wrap text-foreground/85"
+            >
+              {s.log ? stripAnsi(s.log) : "Waiting for the sandbox…"}
+            </pre>
+          </figure>
 
-      {s.sandboxId && (
-        <section className="panel">
-          <h2>Your sandbox</h2>
-          <dl className="kv">
-            <dt>Sandbox</dt><dd><code>{s.sandboxId}</code></dd>
-            <dt>Size</dt><dd>{s.size}</dd>
-            {s.port ? (<><dt>Port</dt><dd>{s.port}</dd></>) : null}
-            {s.archiveAfter && phase !== "deleted" ? (<><dt>Auto-stop</dt><dd>{new Date(s.archiveAfter).toLocaleTimeString()}</dd></>) : null}
-          </dl>
-          <div className="row" style={{ marginTop: 14 }}>
-            <a className="btn secondary" href="https://boat.dev/dashboard?tab=sandboxes" target="_blank" rel="noreferrer">
-              Open in boat (desktop, SSH, stop) ↗
+          <div>
+            <h2 className="text-lg font-semibold tracking-[-0.02em]">Your sandbox</h2>
+            <dl className="mt-4 divide-y border-y text-sm">
+              {[
+                ["Sandbox", s.sandboxId ? <code className="font-mono">{s.sandboxId}</code> : "…"],
+                ["Size", s.size ?? "…"],
+                ["Port", s.port ?? "…"],
+                ["Stops", s.archiveAfter && phase !== "deleted" ? new Date(s.archiveAfter).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "…"],
+              ].map(([k, v]) => (
+                <div key={k as string} className="flex justify-between gap-4 py-2.5">
+                  <dt className="text-muted-foreground">{k}</dt>
+                  <dd className="truncate">{v}</dd>
+                </div>
+              ))}
+            </dl>
+            <a
+              className="mt-5 inline-flex items-center gap-1.5 text-sm font-medium underline-offset-4 hover:underline"
+              href="https://boat.dev/dashboard?tab=sandboxes"
+              target="_blank"
+              rel="noreferrer"
+            >
+              Open it in boat for the desktop, SSH or stop <ExternalLink className="size-3.5" />
             </a>
+            {s.sandboxId && (
+              <p className="mt-4 text-sm leading-relaxed text-muted-foreground">
+                From the boat CLI, <code className="font-mono text-foreground">boat ssh {s.sandboxId}</code> opens a shell (the
+                code is in <code className="font-mono text-foreground">~/app</code>), and{" "}
+                <code className="font-mono text-foreground">boat extend {s.sandboxId} --hours 4</code> keeps it running longer.
+              </p>
+            )}
+            {s.sandboxId && phase !== "deleted" && (
+              <button
+                onClick={del}
+                disabled={deleting}
+                className="mt-6 inline-flex h-9 items-center rounded-md border border-destructive/30 px-3 text-sm text-destructive transition-colors hover:bg-destructive/5 disabled:opacity-60"
+              >
+                {deleting ? "Deleting…" : "Delete sandbox"}
+              </button>
+            )}
           </div>
-          <p className="muted small">
-            From the boat CLI: <code>boat ssh {s.sandboxId}</code> (the code is in <code>~/app</code>) ·{" "}
-            <code>boat extend {s.sandboxId} --hours 4</code>
-          </p>
-        </section>
-      )}
-    </div>
+        </div>
+      </section>
+    </>
   );
 }

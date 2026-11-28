@@ -1,11 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="138" height="32" viewBox="0 0 138 32" role="img" aria-label="Run on boat">
+<svg xmlns="http://www.w3.org/2000/svg" width="140" height="32" viewBox="0 0 140 32" role="img" aria-label="Run on boat">
   <title>Run on boat</title>
-  <rect width="138" height="32" rx="6" fill="#0b1220"/>
-  <rect x="0.5" y="0.5" width="137" height="31" rx="5.5" fill="none" stroke="#2b3a55"/>
-  <g transform="translate(11 7)" fill="none" stroke="#5eead4" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M9 1v11"/>
-    <path d="M9 2l6 9H9"/>
-    <path d="M1 13h16l-2.6 3.4a2 2 0 0 1-1.6.8H5.2a2 2 0 0 1-1.6-.8z" fill="#5eead4" fill-opacity="0.18"/>
-  </g>
-  <text x="36" y="20.5" fill="#f8fafc" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="13" font-weight="600">Run on boat</text>
+  <rect width="140" height="32" rx="6" fill="#2d43c6"/>
+  <rect x="0.5" y="0.5" width="139" height="31" rx="5.5" fill="none" stroke="#000" stroke-opacity=".12"/>
+  <path d="M23 6h2v2h-2zM23 8h4v2h-4zM19 10h2v2h-2zM23 10h6v2h-6zM17 12h4v2h-4zM23 12h8v2h-8zM17 14h4v2h-4zM23 14h10v2h-10zM15 16h6v2h-6zM23 16h10v2h-10zM15 18h6v2h-6zM23 18h12v2h-12zM11 22h24v2h-24zM13 24h20v2h-20z" fill="#fff" shape-rendering="crispEdges"/>
+  <text x="42" y="20.5" fill="#fff" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="13.5" font-weight="600" letter-spacing="-0.1">Run on boat</text>
 </svg>

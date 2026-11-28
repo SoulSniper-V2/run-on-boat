@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
+
 import { isConfigured } from "@/lib/config";
 import { parseRepo, repoSlug, runPath } from "@/lib/repo";
 import { currentSession } from "@/lib/session";
-import LaunchForm from "./LaunchForm";
-import RepoInfo from "./RepoInfo";
+import RunView from "./RunView";
 
 export const dynamic = "force-dynamic";
 
@@ -31,50 +31,28 @@ export default async function RunPage({ searchParams }: Props) {
 
   if (!repo) {
     return (
-      <section className="panel" style={{ marginTop: 40 }}>
-        <h2>Which repo?</h2>
-        <p className="muted">
-          This link needs a public GitHub repository, like <code>/run?repo=owner/name</code>.
+      <section className="mx-auto max-w-xl px-6 py-24">
+        <h1 className="text-3xl font-semibold tracking-[-0.03em]">Which repo?</h1>
+        <p className="mt-3 leading-relaxed text-muted-foreground">
+          This link needs a public GitHub repository, like <code className="font-mono text-foreground">/run?repo=owner/name</code>.
         </p>
-        <a className="btn secondary" href="/#badge">Make a button</a>
+        <a className="mt-6 inline-flex h-10 items-center rounded-md border px-4 text-sm font-medium hover:bg-secondary" href="/#button">
+          Make a button
+        </a>
       </section>
     );
   }
 
   const cur = await currentSession();
-  const next = runPath(repo);
-  const authError = sp.auth_error ? AUTH_ERRORS[sp.auth_error] || "Sign in failed. Try again." : null;
-
   return (
-    <div style={{ marginTop: 32, maxWidth: 680, marginInline: "auto" }}>
-      <section className="panel">
-        <RepoInfo owner={repo.owner} name={repo.name} gitRef={repo.ref} />
-      </section>
-
-      <section className="panel">
-        {authError && <div className="notice error" style={{ marginBottom: 14 }}>{authError}</div>}
-        {!isConfigured() ? (
-          <div className="notice">
-            This deployment is not connected to boat yet (the OAuth app keys are missing). Check back soon.
-          </div>
-        ) : cur ? (
-          <LaunchForm repo={repoSlug(repo)} gitRef={repo.ref} login={cur.session.login} />
-        ) : (
-          <>
-            <h2>Run it in your own boat sandbox</h2>
-            <p className="muted small" style={{ marginTop: 0 }}>
-              Sign in with boat. The sandbox runs on your boat account: a small one costs about $0.018 an hour and
-              stops by itself after 1 hour.
-            </p>
-            <a className="btn big" href={`/auth/login?next=${encodeURIComponent(next)}`}>
-              Sign in with boat
-            </a>
-            <p className="muted small">
-              No boat account? <a href="https://boat.dev">Make one at boat.dev</a>, then come back.
-            </p>
-          </>
-        )}
-      </section>
-    </div>
+    <RunView
+      owner={repo.owner}
+      name={repo.name}
+      gitRef={repo.ref}
+      configured={isConfigured()}
+      login={cur?.session.login ?? null}
+      next={runPath(repo)}
+      authError={sp.auth_error ? AUTH_ERRORS[sp.auth_error] || "Sign in failed. Try again." : null}
+    />
   );
 }
